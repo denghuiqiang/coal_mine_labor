@@ -1,0 +1,144 @@
+{% load static %}
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>告警面板</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/layui-src/dist/css/layui.css">
+    <style>
+      body { padding: 16px; }
+      .alert-row { padding:8px; border-bottom:1px solid #eee; }
+      .severity-high { color: red; font-weight:700 }
+      .severity-medium { color: orange }
+      .severity-low { color: #666 }
+    </style>
+  </head>
+  <body>
+    <div class="layui-container">
+      <h2>告警面板</h2>
+      <div style="margin-bottom:12px">
+        <label>用户名: <input id="login-username" class="layui-input" style="display:inline-block;width:160px"/></label>
+        <label>密码: <input id="login-password" type="password" class="layui-input" style="display:inline-block;width:160px"/></label>
+        <button id="login-btn" class="layui-btn layui-btn-sm">登录</button>
+        <button id="logout-btn" class="layui-btn layui-btn-primary layui-btn-sm">登出</button>
+        <span id="login-status" style="margin-left:12px;color:green"></span>
+      </div>
+      <div id="alerts"></div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+    <script>
+      async function loadAlerts(){
+        try{
+          const resp = await axios.get('/api/alerts/records/');
+          const list = resp.data.results || resp.data || [];
+          const container = document.getElementById('alerts');
+          if(!list.length) { container.innerHTML = '<p>暂无告警。</p>'; return; }
+          container.innerHTML = list.map(a => {
+            const sev = (a.severity||'low').toLowerCase();
+            const resolved = a.status === 'resolved';
+            const resolveBtn = resolved ? '<button disabled class="layui-btn layui-btn-disabled layui-btn-sm">已处理</button>' : `<button onclick="resolveAlert(${a.id})" class="layui-btn layui-btn-sm">处理</button>`;
+            return `<div class="alert-row" id="alert-${a.id}"><div><strong class="severity-${sev}">${a.alert_type}</strong> — <small>${new Date(a.trigger_time).toLocaleString()}</small></div><div>${a.details}</div><div style="margin-top:6px">${resolveBtn}</div></div>`
+          }).join('');
+        }catch(e){
+          document.getElementById('alerts').innerText = '加载告警失败：' + e;
+        }
+      }
+
+      // JWT login helpers
+      function setAuthToken(token){
+        if(token){
+          localStorage.setItem('api_token', token);
+          axios.defaults.headers.common['Authorization'] = 'Bearer ' + token;
+          document.getElementById('login-status').innerText = '已登录';
+        } else {
+          localStorage.removeItem('api_token');
+          delete axios.defaults.headers.common['Authorization'];
+          document.getElementById('login-status').innerText = '';
+        }
+      }
+
+      async function login(){
+        const username = document.getElementById('login-username').value;
+        const password = document.getElementById('login-password').value;
+        try{
+          const r = await axios.post('/api/token/', { username, password });
+          setAuthToken(r.data.access);
+          // store refresh token for later use
+          if(r.data.refresh) localStorage.setItem('refresh_token', r.data.refresh);
+        }catch(e){
+          alert('登录失败：' + e);
+        }
+      }
+
+      document.getElementById('login-btn').addEventListener('click', login);
+      document.getElementById('logout-btn').addEventListener('click', ()=> setAuthToken(null));
+
+      // restore token and refresh token if present
+      (function(){
+        const t = localStorage.getItem('api_token');
+        const r = localStorage.getItem('refresh_token');
+        if(t) setAuthToken(t);
+        if(r) {
+          // attempt to refresh immediately to ensure token validity
+          refreshToken().catch(()=>{});
+        }
+      })();
+
+      // Attempt token refresh using stored refresh token
+      let refreshing = false;
+      async function refreshToken(){
+        const refresh = localStorage.getItem('refresh_token');
+        if(!refresh) return false;
+        if(refreshing) return false;
+        refreshing = true;
+        try{
+          const r = await axios.post('/api/token/refresh/', { refresh });
+          if(r.data && r.data.access){
+            setAuthToken(r.data.access);
+            refreshing = false;
+            return true;
+          }
+        }catch(e){
+          // refresh failed: clear tokens
+          setAuthToken(null);
+          localStorage.removeItem('refresh_token');
+        }
+        refreshing = false;
+        return false;
+      }
+
+      // Periodic refresh (every 14 minutes)
+      setInterval(()=>{ refreshToken().catch(()=>{}); }, 14*60*1000);
+
+      // Axios response interceptor: on 401 try refresh once then retry original request
+      axios.interceptors.response.use(function(response){ return response; }, async function(error){
+        const originalRequest = error.config;
+        if(error.response && error.response.status === 401 && !originalRequest._retry){
+          originalRequest._retry = true;
+          const ok = await refreshToken();
+          if(ok){
+            // set new Authorization header and retry
+            originalRequest.headers['Authorization'] = 'Bearer ' + localStorage.getItem('api_token');
+            return axios(originalRequest);
+          }
+        }
+        return Promise.reject(error);
+      });
+      async function resolveAlert(id){
+        try{
+          // 尝试调用 resolve action（需要认证）；若未登录将返回 401/403
+          await axios.put(`/api/alerts/records/${id}/resolve/`, { resolution: 'Resolved via UI' });
+          const node = document.getElementById('alert-' + id);
+          if(node){ node.querySelector('div').insertAdjacentHTML('beforeend', ' <span style="color:green"> 已标记为已处理</span>'); }
+        }catch(err){
+          alert('处理失败：请先登录或使用 API token（详见 README）\n' + err);
+        }
+      }
+
+      loadAlerts();
+      setInterval(loadAlerts, 30000);
+    </script>
+  </body>
+</html>

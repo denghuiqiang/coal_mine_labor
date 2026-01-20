@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>告警面板（前端示例）</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/layui-src/dist/css/layui.css">
+    <style>
+      body { padding: 16px; font-family: Arial, Helvetica, sans-serif }
+      .alert-row { padding:8px; border-bottom:1px solid #eee; }
+      .severity-high { color: red; font-weight:700 }
+      .severity-medium { color: orange }
+      .severity-low { color: #666 }
+    </style>
+  </head>
+  <body>
+    <div class="layui-container">
+      <h2>告警面板（前端 SPA 示例）</h2>
+      <div id="app"></div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+    <script src="src/app.js"></script>
+  </body>
+</html>

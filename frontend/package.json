@@ -1,0 +1,19 @@
+{
+  "name": "coal-mine-frontend",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "start": "vite"
+  },
+  "dependencies": {
+    "echarts": "^5.0.0",
+    "layui": "^2.6.8"
+  }
+  ,
+  "devDependencies": {
+    "vite": "^5.0.0"
+  }
+}

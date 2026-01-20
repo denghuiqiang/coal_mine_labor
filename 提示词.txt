@@ -1,0 +1,269 @@
+一、项目概述
+开发一套基于Python+Django后端、JavaScript+LayUI前端、SQLite3数据库的焦煤公司可视化劳动用工管理系统，采用前后端分离架构，实现人力资源的智能调度与风险预警。
+
+二、技术架构要求
+后端框架：Python 3.8+，Django 4.0+，Django REST Framework
+
+前端框架：JavaScript ES6+，LayUI 2.6.8+，ECharts 5.0+
+
+数据库：SQLite3（开发环境），支持迁移至PostgreSQL/MySQL
+
+架构模式：前后端完全分离，RESTful API通信
+
+部署要求：支持容器化部署，提供Nginx配置示例
+
+三、后端开发要求
+1. Django项目结构
+text
+coal_mine_labor/
+├── config/                 # 项目配置
+├── apps/                   # 应用模块
+│   ├── base/              # 基础信息管理
+│   ├── visualization/      # 可视化展示
+│   ├── dynamic_control/    # 动态管控
+│   ├── warning/           # 智能预警中心
+│   ├── analysis/          # 统计分析
+│   ├── integration/       # 系统集成
+│   └── system/            # 系统管理
+├── core/                   # 核心模块
+├── static/                 # 静态文件
+└── templates/             # 模板文件（如需要）
+2. 数据库模型设计
+实现以下核心数据模型：
+
+基础信息模块：
+
+Organization（组织架构）：id, name, parent_id, type, level, path
+
+Position（岗位）：id, name, department_id, requirements, is_critical, standard_staffing
+
+StaffingStandard（定员标准）：id, position_id, area_id, standard_count, effective_date
+
+Equipment（设备）：id, name, type, location, status, maintenance_record
+
+动态管控模块：
+
+StaffingPlan（定员计划）：id, plan_type, department_id, period_start, period_end, planned_count, status
+
+DailyLaborPlan（每日用工计划）：id, date, shift, department_id, planned_count, actual_count, deviation
+
+LaborTransfer（人员调剂）：id, from_dept, to_dept, employee_count, transfer_date, reason, status
+
+预警中心模块：
+
+AlertRule（预警规则）：id, alert_type, threshold, check_frequency, is_active, notification_settings
+
+AlertRecord（预警记录）：id, alert_type, severity, department_id, details, trigger_time, status, resolution
+
+3. API接口规范
+遵循RESTful设计原则，所有API返回JSON格式：
+
+基础信息API：
+
+GET /api/organizations/ - 获取组织架构树
+
+POST /api/positions/ - 新增岗位
+
+PUT /api/staffing-standards/{id}/ - 更新定员标准
+
+可视化数据API：
+
+GET /api/dashboard/stats/ - 首页看板统计数据
+
+GET /api/visualization/mine-map/ - 矿井地图数据
+
+GET /api/visualization/labor-distribution/ - 用工分布数据
+
+预警中心API：
+
+GET /api/alerts/active/ - 获取活动预警
+
+POST /api/alerts/rules/ - 创建预警规则
+
+PUT /api/alerts/{id}/resolve/ - 处理预警
+
+系统集成API：
+
+POST /api/integration/attendance-sync/ - 考勤数据同步
+
+GET /api/integration/location-data/ - 获取人员定位数据
+
+4. 核心业务逻辑
+定员计算算法：基于岗位标准、历史数据和业务规则计算合理定员
+
+预警引擎：定时任务检查超缺员、资质匹配、证件有效期等
+
+数据同步服务：与外部系统（考勤、定位）的数据对接与清洗
+
+报表生成器：支持PDF/Excel格式的统计报表生成
+
+四、前端开发要求
+1. 项目结构
+text
+frontend/
+├── src/
+│   ├── assets/            # 静态资源
+│   ├── components/        # 公共组件
+│   │   ├── charts/       # 图表组件
+│   │   ├── forms/        # 表单组件
+│   │   └── tables/       # 表格组件
+│   ├── views/            # 页面视图
+│   │   ├── dashboard/    # 首页看板
+│   │   ├── visualization/# 可视化页面
+│   │   ├── warning/      # 预警中心
+│   │   └── management/   # 管理页面
+│   ├── services/         # API服务
+│   ├── utils/            # 工具函数
+│   └── router.js         # 路由配置
+├── public/
+└── package.json
+2. 核心页面实现
+首页看板：
+
+关键指标卡片：用工总量、出勤率、劳动效率、预警统计
+
+ECharts图表：用工趋势、岗位分布、预警类型分布
+
+实时数据更新：每5分钟自动刷新
+
+可视化用工图：
+
+SVG矿井地图：分区域展示人员分布
+
+交互功能：点击区域显示详情，颜色标识超缺员状态
+
+图层控制：切换显示设备、人员、危险区域等图层
+
+预警中心：
+
+预警列表：按严重程度分类显示
+
+规则管理：可视化配置预警规则
+
+处理流程：预警确认、分配、处理、关闭全流程跟踪
+
+动态管控：
+
+甘特图视图：展示定员计划时间轴
+
+人员调度界面：拖拽式人员调剂操作
+
+计划对比：计划与实际用工的偏差分析
+
+3. LayUI组件定制
+扩展Table组件：支持树形表格、合并单元格
+
+自定义Form组件：支持级联选择、人员选择器
+
+增强Layer组件：支持图表预览、文档查看
+
+4. 数据可视化方案
+ECharts集成：折线图、柱状图、饼图、地图
+
+SVG交互图形：矿井平面图、工艺流程图
+
+实时数据流：WebSocket实现数据实时更新
+
+五、系统集成要求
+1. 外部系统接口
+考勤系统：每日定时同步考勤数据
+
+人员定位系统：实时获取井下人员位置
+
+人才管理系统：同步员工资质、证书信息
+
+消息推送：企业微信/钉钉预警通知
+
+2. 数据同步机制
+增量同步：只同步变更数据
+
+冲突解决：时间戳优先策略
+
+错误重试：失败任务自动重试机制
+
+六、安全与权限设计
+1. 权限体系
+基于角色的访问控制（RBAC）
+
+数据权限：部门级、岗位级数据隔离
+
+操作权限：细粒度功能权限控制
+
+2. 安全措施
+JWT token认证
+
+API请求频率限制
+
+SQL注入防护
+
+XSS防护
+
+七、非功能要求
+1. 性能指标
+页面加载时间：< 3秒
+
+API响应时间：< 500ms
+
+并发用户数：支持100+同时在线
+
+2. 可用性要求
+系统可用性：> 99.5%
+
+数据备份：每日自动备份
+
+故障恢复：< 30分钟
+
+3. 兼容性
+浏览器：Chrome 80+，Firefox 75+，Edge 80+
+
+移动端：支持平板设备访问
+
+八、开发交付物
+1. 代码交付
+完整的后端Django项目代码
+
+前端JavaScript项目代码
+
+数据库初始化脚本
+
+API接口文档（OpenAPI/Swagger格式）
+
+部署脚本和配置文件
+
+2. 文档交付
+系统设计文档
+
+用户操作手册
+
+系统维护手册
+
+API接口文档
+
+3. 测试要求
+单元测试覆盖率：> 80%
+
+集成测试用例：覆盖所有核心业务流程
+
+性能测试报告
+
+九、开发里程碑
+第一阶段（4周）：基础框架搭建，完成组织架构、岗位管理等基础模块
+
+第二阶段（6周）：实现可视化展示和动态管控核心功能
+
+第三阶段（4周）：完成预警中心和统计分析模块
+
+第四阶段（2周）：系统集成、测试优化和部署上线
+
+十、特别注意事项
+煤矿行业特性：考虑井下作业的特殊性，如班次管理、安全区域划分
+
+数据实时性：井下人员位置需要近实时更新
+
+离线能力：网络不稳定时基础功能可用
+
+扩展性：预留接口支持未来与MES、ERP系统集成
+
+国产化适配：考虑未来迁移至国产化环境的可能性
+
+交付格式：提供完整的项目代码仓库，包含详细README说明如何安装、配置和运行系统，以及完整的API文档和用户手册。
